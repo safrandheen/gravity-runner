@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gravity Runner</title>
+<meta name="claude:search" content="A one-button arcade runner for PC. Press the space bar to flip gravity between floor and ceiling and dodge spikes as the speed rises. Dark blue screen with a yellow square runner and coral spikes.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#17204a;color:#eef1ff;font-family:"Trebuchet MS",sans-serif;display:flex;align-items:center;justify-content:center}
+canvas{width:100%;max-height:100%;aspect-ratio:16/9;object-fit:contain;touch-action:none;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540" aria-label="Gravity Runner. Press space to flip gravity."></canvas>
+<script>
+const x=document.getElementById('c').getContext('2d');
+const TOP=60,BOT=480,S=36,PX=160;
+let state='start',y,v,dir,spikes,speed,score,next,best=0,last=0,deadAt=0;
+try{best=+localStorage.getItem('gr-best')||0}catch(e){}
+function reset(){y=BOT-S;v=0;dir=1;spikes=[];speed=360;score=0;next=500}
+function press(){
+  if(state==='play'){
+    if(y<=TOP||y>=BOT-S){dir=-dir;v=0}
+  }else if(performance.now()-deadAt>350){reset();state='play'}
+}
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}});
+document.getElementById('c').addEventListener('pointerdown',press);
+function update(dt){
+  speed+=8*dt;score+=speed*dt/50;
+  v+=dir*4200*dt;y+=v*dt;
+  if(y>=BOT-S){y=BOT-S;v=0}
+  if(y<=TOP){y=TOP;v=0}
+  next-=speed*dt;
+  if(next<=0){
+    spikes.push({x:980,top:Math.random()<.5,n:1+Math.floor(Math.random()*3)});
+    next=speed*(.62+Math.random()*.5);
+  }
+  for(const s of spikes){
+    s.x-=speed*dt;
+    const w=s.n*30,sy=s.top?TOP:BOT-34;
+    if(PX+S-5>s.x+6&&PX+5<s.x+w-6&&y+S>sy+6&&y<sy+28){
+      state='over';deadAt=performance.now();
+      if(score>best){best=Math.floor(score);try{localStorage.setItem('gr-best',best)}catch(e){}}
+    }
+  }
+  spikes=spikes.filter(s=>s.x>-100);
+}
+function text(t,px,py,size,align='center'){x.font='bold '+size+'px "Trebuchet MS",sans-serif';x.textAlign=align;x.fillStyle='#eef1ff';x.fillText(t,px,py)}
+function draw(){
+  x.fillStyle='#17204a';x.fillRect(0,0,960,540);
+  x.fillStyle='#8fa0e8';x.fillRect(0,TOP-6,960,6);x.fillRect(0,BOT,960,6);
+  x.fillStyle='#ff6b6b';
+  for(const s of spikes)for(let i=0;i<s.n;i++){
+    const a=s.x+i*30,base=s.top?TOP:BOT,tip=s.top?TOP+34:BOT-34;
+    x.beginPath();x.moveTo(a,base);x.lineTo(a+15,tip);x.lineTo(a+30,base);x.fill();
+  }
+  x.fillStyle='#ffd23f';x.fillRect(PX,y,S,S);
+  x.fillStyle='#17204a';x.fillRect(PX+22,dir>0?y+8:y+20,7,8);
+  text('Score '+Math.floor(score),24,34,24,'left');
+  text('Best '+best,936,34,24,'right');
+  if(state==='start'){text('Gravity Runner',480,220,56);text('Press space to start, then space to flip gravity',480,280,24)}
+  if(state==='over'){text('You hit a spike',480,230,48);text('Score '+Math.floor(score)+'. Press space to play again',480,285,24)}
+}
+function loop(t){
+  const dt=Math.min((t-last)/1000,.03);last=t;
+  if(state==='play')update(dt);
+  draw();requestAnimationFrame(loop);
+}
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
